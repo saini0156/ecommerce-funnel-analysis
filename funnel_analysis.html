@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>User Journey Funnel Analysis</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  /* ── RESET & BASE ─────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:        #0f1117;
+    --bg2:       #161b27;
+    --bg3:       #1c2333;
+    --border:    rgba(255,255,255,0.08);
+    --border2:   rgba(255,255,255,0.14);
+    --text:      #e8eaf0;
+    --text2:     #8b909e;
+    --text3:     #5a5f6e;
+    --green:     #4ade80;
+    --green-dim: rgba(74,222,128,0.12);
+    --blue:      #60a5fa;
+    --blue-dim:  rgba(96,165,250,0.12);
+    --amber:     #fbbf24;
+    --amber-dim: rgba(251,191,36,0.12);
+    --red:       #f87171;
+    --red-dim:   rgba(248,113,113,0.12);
+    --pink:      #f472b6;
+    --pink-dim:  rgba(244,114,182,0.12);
+    --purple:    #a78bfa;
+    --teal:      #2dd4bf;
+    --radius:    10px;
+    --radius-lg: 14px;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── LAYOUT ───────────────────────────────────────────────── */
+  .app-shell {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  /* ── SIDEBAR ──────────────────────────────────────────────── */
+  .sidebar {
+    width: 220px;
+    flex-shrink: 0;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+  }
+
+  .sidebar-logo {
+    padding: 0 20px 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 16px;
+  }
+  .sidebar-logo .product-name {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--green);
+  }
+  .sidebar-logo .product-sub {
+    font-size: 11px;
+    color: var(--text3);
+    margin-top: 2px;
+  }
+
+  .nav-section {
+    padding: 0 12px;
+    margin-bottom: 4px;
+  }
+  .nav-label {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 0 8px;
+    margin-bottom: 6px;
+  }
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    color: var(--text2);
+    font-size: 13px;
+    transition: all 0.15s;
+    border: 1px solid transparent;
+  }
+  .nav-item:hover { background: var(--bg3); color: var(--text); }
+  .nav-item.active {
+    background: var(--green-dim);
+    color: var(--green);
+    border-color: rgba(74,222,128,0.2);
+  }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+
+  .sidebar-footer {
+    margin-top: auto;
+    padding: 16px 20px 0;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar-footer .period {
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 4px;
+  }
+  .sidebar-footer .period span {
+    color: var(--green);
+    font-weight: 600;
+  }
+
+  /* ── MAIN CONTENT ─────────────────────────────────────────── */
+  .main {
+    flex: 1;
+    min-width: 0;
+    padding: 28px 32px;
+    overflow-x: hidden;
+  }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  .page-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .page-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .page-subtitle {
+    font-size: 13px;
+    color: var(--text2);
+    margin-top: 3px;
+  }
+  .date-badge {
+    font-size: 12px;
+    color: var(--text2);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 20px;
+  }
+
+  /* ── METRIC CARDS ─────────────────────────────────────────── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+  .metric-card:hover { border-color: var(--border2); }
+  .metric-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .metric-card.c-green::before { background: var(--green); }
+  .metric-card.c-blue::before  { background: var(--blue); }
+  .metric-card.c-red::before   { background: var(--red); }
+  .metric-card.c-amber::before { background: var(--amber); }
+
+  .metric-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--text3);
+    margin-bottom: 8px;
+  }
+  .metric-value {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .metric-change {
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .metric-change.up   { color: var(--green); }
+  .metric-change.down { color: var(--red); }
+  .metric-change.warn { color: var(--amber); }
+
+  /* ── CARDS ───────────────────────────────────────────────── */
+  .card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 22px 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+  .badge-red    { background: var(--red-dim);   color: var(--red); }
+  .badge-green  { background: var(--green-dim); color: var(--green); }
+  .badge-blue   { background: var(--blue-dim);  color: var(--blue); }
+  .badge-amber  { background: var(--amber-dim); color: var(--amber); }
+  .badge-purple { background: rgba(167,139,250,0.12); color: var(--purple); }
+
+  /* ── TWO-COL GRID ─────────────────────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+  /* ── FUNNEL STAGES ───────────────────────────────────────── */
+  .funnel-stages {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .stage-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: all 0.15s;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .stage-row:hover { border-color: var(--border2); transform: translateX(2px); }
+  .stage-row::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 2px 0 0 2px;
+  }
+  .stage-row.s0::before { background: var(--green); }
+  .stage-row.s1::before { background: var(--blue); }
+  .stage-row.s2::before { background: var(--amber); }
+  .stage-row.s3::before { background: var(--red); }
+  .stage-row.s4::before { background: var(--pink); }
+
+  .stage-icon {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+  .stage-info { flex: 1; min-width: 0; }
+  .stage-name { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .stage-users { font-size: 12px; color: var(--text2); }
+
+  .stage-bar-wrap { flex: 1; }
+  .stage-bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .stage-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.8s cubic-bezier(.4,0,.2,1);
+  }
+  .stage-pct { font-size: 12px; color: var(--text2); }
+
+  .stage-meta { text-align: right; flex-shrink: 0; }
+  .stage-cr { font-size: 18px; font-weight: 700; }
+  .stage-drop { font-size: 11px; color: var(--red); margin-top: 2px; }
+  .stage-drop.good { color: var(--green); }
+
+  .funnel-arrow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 16px;
+  }
+  .funnel-arrow .arrow-line {
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .funnel-arrow .arrow-label {
+    font-size: 11px;
+    color: var(--red);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  /* ── CHART CONTAINERS ─────────────────────────────────────── */
+  .chart-box { position: relative; }
+  .chart-box canvas { display: block; }
+
+  /* ── SEGMENT TABS ─────────────────────────────────────────── */
+  .seg-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .seg-tab {
+    font-size: 12px;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text2);
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .seg-tab:hover { border-color: var(--border2); color: var(--text); }
+  .seg-tab.active {
+    background: var(--green-dim);
+    border-color: rgba(74,222,128,0.3);
+    color: var(--green);
+  }
+
+  /* ── DATA TABLE ───────────────────────────────────────────── */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  .data-table th {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text3);
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .data-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: rgba(255,255,255,0.02); }
+
+  .mini-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .mini-bar {
+    flex: 1;
+    height: 4px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .mini-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    background: var(--green);
+  }
+
+  .pill {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 20px;
+  }
+
+  /* ── RECOMMENDATIONS ──────────────────────────────────────── */
+  .reco-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .reco-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    display: flex;
+    gap: 18px;
+    transition: border-color 0.2s;
+  }
+  .reco-card:hover { border-color: var(--border2); }
+  .reco-number {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+  .reco-body { flex: 1; min-width: 0; }
+  .reco-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+  }
+  .reco-title { font-size: 14px; font-weight: 600; }
+  .reco-desc {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 1.65;
+    margin-bottom: 12px;
+  }
+  .reco-metrics {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .reco-metric .rm-label {
+    font-size: 11px;
+    color: var(--text3);
+    margin-bottom: 2px;
+  }
+  .reco-metric .rm-value {
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* ── LEAKAGE HEATMAP ──────────────────────────────────────── */
+  .heatmap-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .heatmap-label {
+    width: 130px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--text2);
+    text-align: right;
+  }
+  .heatmap-bar-wrap { flex: 1; position: relative; height: 24px; }
+  .heatmap-bar {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding-left: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: width 0.8s cubic-bezier(.4,0,.2,1);
+  }
+  .heatmap-count {
+    width: 60px;
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--text2);
+    text-align: right;
+  }
+
+  /* ── INSIGHT CALLOUT ──────────────────────────────────────── */
+  .insight {
+    background: rgba(248,113,113,0.07);
+    border: 1px solid rgba(248,113,113,0.2);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .insight-icon { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+  .insight-text { font-size: 13px; color: var(--text2); line-height: 1.65; }
+  .insight-text strong { color: var(--text); }
+
+  .insight.good {
+    background: rgba(74,222,128,0.06);
+    border-color: rgba(74,222,128,0.18);
+  }
+
+  /* ── LEGEND ───────────────────────────────────────────────── */
+  .legend {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .legend-dot {
+    width: 10px; height: 10px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  /* ── SCROLL & MOBILE ──────────────────────────────────────── */
+  @media (max-width: 1100px) {
+    .metrics-grid { grid-template-columns: repeat(2,1fr); }
+    .two-col      { grid-template-columns: 1fr; }
+    .three-col    { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 768px) {
+    .sidebar  { display: none; }
+    .main     { padding: 20px 16px; }
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .three-col    { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ── SIDEBAR ───────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="product-name">FunnelIQ</div>
+      <div class="product-sub">Analytics Dashboard</div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-label">Analysis</div>
+      <div class="nav-item active" onclick="navigate('overview',this)">
+        <span class="nav-icon">📊</span> Overview
+      </div>
+      <div class="nav-item" onclick="navigate('segments',this)">
+        <span class="nav-icon">🔬</span> Segments
+      </div>
+      <div class="nav-item" onclick="navigate('leakage',this)">
+        <span class="nav-icon">🚨</span> Leakage Points
+      </div>
+      <div class="nav-item" onclick="navigate('recommendations',this)">
+        <span class="nav-icon">💡</span> Fix Recommendations
+      </div>
+    </div>
+
+    <div class="nav-section" style="margin-top:12px;">
+      <div class="nav-label">Data</div>
+      <div class="nav-item" onclick="navigate('raw',this)">
+        <span class="nav-icon">📋</span> Raw Data Table
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="period">Period: <span>Last 30 days</span></div>
+      <div class="period" style="margin-top:2px;">Product: <span>E-commerce</span></div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ──────────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- ════════════════════════════════════════════════════════
+         PAGE 1 — OVERVIEW
+    ════════════════════════════════════════════════════════ -->
+    <div id="page-overview" class="page active">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Funnel Overview</div>
+          <div class="page-subtitle">User journey from first visit to purchase · 84,320 total visitors</div>
+        </div>
+        <div class="date-badge">📅 Mar 1 – Mar 31, 2024</div>
+      </div>
+
+      <!-- KPI CARDS -->
+      <div class="metrics-grid">
+        <div class="metric-card c-green">
+          <div class="metric-label">Total visitors</div>
+          <div class="metric-value">84,320</div>
+          <div class="metric-change up">↑ 12.4% vs last month</div>
+        </div>
+        <div class="metric-card c-blue">
+          <div class="metric-label">Overall conversion</div>
+          <div class="metric-value">3.2%</div>
+          <div class="metric-change down">↓ 0.4% vs last month</div>
+        </div>
+        <div class="metric-card c-red">
+          <div class="metric-label">Biggest drop-off</div>
+          <div class="metric-value" style="font-size:18px;padding-top:4px;">Add → Checkout</div>
+          <div class="metric-change warn">⚠ 68.4% abandonment</div>
+        </div>
+        <div class="metric-card c-amber">
+          <div class="metric-label">Revenue lost / day</div>
+          <div class="metric-value">$14,830</div>
+          <div class="metric-change down">from all leakage points</div>
+        </div>
+      </div>
+
+      <!-- FUNNEL STAGES -->
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">
+            Conversion Funnel
+            <span class="badge badge-red">5 stages</span>
+          </div>
+          <div class="funnel-stages" id="funnel-stages-container">
+            <!-- Injected by JS -->
+          </div>
+        </div>
+
+        <!-- TREND CHART -->
+        <div class="card">
+          <div class="card-title">Daily Conversion Trend <span class="badge badge-blue">30 days</span></div>
+          <div class="chart-box" style="height:280px;">
+            <canvas id="trendChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- FUNNEL BAR CHART -->
+      <div class="card">
+        <div class="card-title">Stage-by-stage user count</div>
+        <div class="chart-box" style="height:200px;">
+          <canvas id="funnelBarChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- ════════════════════════════════════════════════════════
+         PAGE 2 — SEGMENTS
+    ════════════════════════════════════════════════════════ -->
+    <div id="page-segments" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Segment Breakdown</div>
+          <div class="page-subtitle">Compare conversion performance across devices, sources & locations</div>
+        </div>
+      </div>
+
+      <!-- SEGMENT SWITCHER -->
+      <div class="seg-tabs">
+        <button class="seg-tab active" onclick="switchSegment('device',this)">📱 By Device</button>
+        <button class="seg-tab" onclick="switchSegment('source',this)">🔗 By Traffic Source</button>
+        <button class="seg-tab" onclick="switchSegment('location',this)">🌍 By Location</button>
+      </div>
+
+      <div class="two-col">
+        <div class="card">
+          <div class="card-title">Funnel comparison <span id="seg-badge" class="badge badge-blue">Device</span></div>
+          <div class="legend" id="seg-legend"></div>
+          <div class="chart-box" style="height:260px;">
+            <canvas id="segLineChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Conversion rate by segment</div>
+          <div class="chart-box" style="height:200px;">
+            <canvas id="segBarChart"></canvas>
+          </div>
+          <div class="insight" id="seg-insight" style="margin-top:14px;">
+            <div class="insight-icon">💡</div>
+            <div class="insight-text" id="seg-insight-text"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Detailed segment metrics</div>
+        <table class="data-table" id="seg-detail-table"></table>
+      </div>
+    </div>
+
+
+    <!-- ════════════════════════════════════════════════════════
+         PAGE 3 — LEAKAGE POINTS
+    ════════════════════════════════════════════════════════ -->
+    <div id="page-leakage" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Leakage Point Analysis</div>
+          <div class="page-subtitle">Where users are dropping — and how many users you're losing</div>
+        </div>
+      </div>
+
+      <!-- LEAKAGE HEATMAP -->
+      <div class="card">
+        <div class="card-title">Drop-off heatmap — users lost per stage</div>
+        <div id="leakage-heatmap"></div>
+        <div class="insight">
+          <div class="insight-icon">🚨</div>
+          <div class="insight-text">
+            <strong>Critical:</strong> The "Add to cart → Checkout" transition is losing <strong>15,620 users/month</strong> —
+            the single largest drop in your funnel. This stage alone accounts for <strong>58% of total revenue leakage.</strong>
+            Fixing cart abandonment should be your top priority.
+          </div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- TIME-OF-DAY HEATMAP -->
+        <div class="card">
+          <div class="card-title">Drop-off by hour of day</div>
+          <div class="chart-box" style="height:220px;">
+            <canvas id="hourlyChart"></canvas>
+          </div>
+          <div class="insight good" style="margin-top:12px;">
+            <div class="insight-icon">📈</div>
+            <div class="insight-text">Conversion is <strong>2.1× higher</strong> between 10am–2pm. Consider scheduling push notifications and email retargeting during peak windows.</div>
+          </div>
+        </div>
+
+        <!-- DEVICE LEAKAGE PIE -->
+        <div class="card">
+          <div class="card-title">Leakage by device type</div>
+          <div class="chart-box" style="height:220px;">
+            <canvas id="leakagePieChart"></canvas>
+          </div>
+          <div class="insight" style="margin-top:12px;">
+            <div class="insight-icon">📱</div>
+            <div class="insight-text"><strong>Mobile accounts for 67% of all cart abandonment.</strong> The checkout form has 12 fields, no autofill, and no Apple/Google Pay — all fixable.</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE TRANSITION TABLE -->
+      <div class="card">
+        <div class="card-title">Stage transition analysis</div>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>From stage</th>
+              <th>To stage</th>
+              <th>Users entering</th>
+              <th>Users dropping</th>
+              <th>Drop rate</th>
+              <th>Revenue impact</th>
+              <th>Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Visit</td><td>Signup</td>
+              <td>84,320</td><td>43,120</td>
+              <td><span style="color:var(--amber);">51.1%</span></td>
+              <td>$4,100/day</td>
+              <td><span class="pill badge-amber">Medium</span></td>
+            </tr>
+            <tr>
+              <td>Signup</td><td>Add to cart</td>
+              <td>41,200</td><td>18,340</td>
+              <td><span style="color:var(--amber);">44.5%</span></td>
+              <td>$2,800/day</td>
+              <td><span class="pill badge-amber">Medium</span></td>
+            </tr>
+            <tr>
+              <td>Add to cart</td><td>Checkout</td>
+              <td>22,860</td><td>15,620</td>
+              <td><span style="color:var(--red); font-weight:700;">68.3%</span></td>
+              <td>$6,200/day</td>
+              <td><span class="pill badge-red">Critical</span></td>
+            </tr>
+            <tr>
+              <td>Checkout</td><td>Purchase</td>
+              <td>7,240</td><td>4,540</td>
+              <td><span style="color:var(--red);">62.7%</span></td>
+              <td>$1,730/day</td>
+              <td><span class="pill badge-red">High</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+
+    <!-- ════════════════════════════════════════════════════════
+         PAGE 4 — RECOMMENDATIONS
+    ════════════════════════════════════════════════════════ -->
+    <div id="page-recommendations" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Fix Recommendations</div>
+          <div class="page-subtitle">Prioritised actions to recover revenue — sorted by impact</div>
+        </div>
+      </div>
+
+      <!-- SUMMARY METRICS -->
+      <div class="metrics-grid" style="grid-template-columns:repeat(3,1fr); margin-bottom:24px;">
+        <div class="metric-card c-green">
+          <div class="metric-label">Estimated total recovery</div>
+          <div class="metric-value">$14.8K</div>
+          <div class="metric-change up">per day if all fixes applied</div>
+        </div>
+        <div class="metric-card c-blue">
+          <div class="metric-label">Recommendations</div>
+          <div class="metric-value">5</div>
+          <div class="metric-change up">2 critical · 2 medium · 1 low</div>
+        </div>
+        <div class="metric-card c-amber">
+          <div class="metric-label">Quickest win</div>
+          <div class="metric-value" style="font-size:16px;padding-top:6px;">CTA placement</div>
+          <div class="metric-change up">2–3 days to implement</div>
+        </div>
+      </div>
+
+      <!-- EFFORT vs IMPACT CHART -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">Effort vs impact matrix</div>
+        <div class="chart-box" style="height:220px;">
+          <canvas id="matrixChart"></canvas>
+        </div>
+      </div>
+
+      <!-- RECO CARDS -->
+      <div class="reco-grid" id="reco-list"></div>
+    </div>
+
+
+    <!-- ════════════════════════════════════════════════════════
+         PAGE 5 — RAW DATA TABLE
+    ════════════════════════════════════════════════════════ -->
+    <div id="page-raw" class="page">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Raw Data Table</div>
+          <div class="page-subtitle">All funnel events — sortable, filterable</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
+          <input id="raw-search" type="text" placeholder="Search segment, device..." oninput="filterRaw()"
+            style="flex:1; min-width:180px; padding:8px 12px; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); color:var(--text); font-size:13px; font-family:inherit; outline:none;">
+          <select id="raw-stage" onchange="filterRaw()"
+            style="padding:8px 12px; background:var(--bg3); border:1px solid var(--border); border-radius:var(--radius); color:var(--text); font-size:13px; font-family:inherit; cursor:pointer; outline:none;">
+            <option value="">All stages</option>
+            <option>Visit</option>
+            <option>Signup</option>
+            <option>Add to cart</option>
+            <option>Checkout</option>
+            <option>Purchase</option>
+          </select>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="data-table" id="raw-table"></table>
+        </div>
+        <div id="raw-count" style="margin-top:12px;font-size:12px;color:var(--text3);"></div>
+      </div>
+    </div>
+
+  </main>
+</div><!-- /app-shell -->
+
+
+<!-- ══════════════════════════════════════════════════════════
+     JAVASCRIPT — ALL DATA AND CHARTS
+══════════════════════════════════════════════════════════ -->
+<script>
+// ── COLOUR PALETTE (matches CSS vars but hardcoded for Chart.js) ──
+const C = {
+  green:  '#4ade80', greenA: 'rgba(74,222,128,0.15)',
+  blue:   '#60a5fa', blueA:  'rgba(96,165,250,0.15)',
+  amber:  '#fbbf24', amberA: 'rgba(251,191,36,0.15)',
+  red:    '#f87171', redA:   'rgba(248,113,113,0.15)',
+  pink:   '#f472b6', pinkA:  'rgba(244,114,182,0.15)',
+  purple: '#a78bfa', purpleA:'rgba(167,139,250,0.15)',
+  teal:   '#2dd4bf', tealA:  'rgba(45,212,191,0.15)',
+  grid:   'rgba(255,255,255,0.06)',
+  text:   '#8b909e',
+};
+
+// ── GLOBAL CHART.JS DEFAULTS ──
+Chart.defaults.color = C.text;
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.font.size = 12;
+
+// ─────────────────────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────────────────────
+const STAGES = [
+  { name:'Visit',       icon:'👁',  users:84320, color:C.green,  colorA:C.greenA },
+  { name:'Signup',      icon:'✍',  users:41200, color:C.blue,   colorA:C.blueA  },
+  { name:'Add to cart', icon:'🛒', users:22860, color:C.amber,  colorA:C.amberA },
+  { name:'Checkout',    icon:'💳', users: 7240, color:C.red,    colorA:C.redA   },
+  { name:'Purchase',    icon:'✅', users: 2700, color:C.pink,   colorA:C.pinkA  },
+];
+
+const SEGMENT_DATA = {
+  device: {
+    label: 'Device',
+    series: [
+      { name:'Desktop', color:C.green,  data:[100,56,35,13,5.1] },
+      { name:'Mobile',  color:C.blue,   data:[100,43,21,6.2,1.8] },
+      { name:'Tablet',  color:C.amber,  data:[100,50,29,10.1,3.4] },
+    ],
+    table: [
+      { seg:'Desktop', visits:'38,240',conv:'5.1%',cart:'35%',chk:'13%',share:'45%',trend:'+0.6%' },
+      { seg:'Mobile',  visits:'38,620',conv:'1.8%',cart:'21%',chk:'6%', share:'46%',trend:'-1.2%' },
+      { seg:'Tablet',  visits:'7,460', conv:'3.4%',cart:'29%',chk:'10%',share:'9%', trend:'+0.1%' },
+    ],
+    insight: '<strong>Mobile converts 2.8× worse than desktop</strong> (1.8% vs 5.1%). The checkout form has no Apple/Google Pay and 12 required fields. Fixing this alone could add $4,800/day.',
+    barLabels: ['Desktop','Mobile','Tablet'],
+    barData:   [5.1, 1.8, 3.4],
+    barColors: [C.green, C.blue, C.amber],
+  },
+  source: {
+    label: 'Traffic Source',
+    series: [
+      { name:'Email',   color:C.amber,  data:[100,65,42,18,7.8] },
+      { name:'Organic', color:C.green,  data:[100,52,33,14,5.6] },
+      { name:'Paid',    color:C.purple, data:[100,48,24,9, 3.1] },
+      { name:'Social',  color:C.pink,   data:[100,38,18,5.2,1.4] },
+    ],
+    table: [
+      { seg:'Email',   visits:'8,120', conv:'7.8%',cart:'42%',chk:'18%',share:'10%',trend:'+1.1%' },
+      { seg:'Organic', visits:'28,340',conv:'5.6%',cart:'33%',chk:'14%',share:'34%',trend:'+0.3%' },
+      { seg:'Paid',    visits:'22,180',conv:'3.1%',cart:'24%',chk:'9%', share:'26%',trend:'-0.5%' },
+      { seg:'Social',  visits:'25,680',conv:'1.4%',cart:'18%',chk:'5%', share:'30%',trend:'-0.8%' },
+    ],
+    insight: '<strong>Email is your highest-converting channel at 7.8%</strong> — 5.6× better than Social (1.4%). Social traffic lands on the homepage, not product pages. Create dedicated landing pages per campaign.',
+    barLabels: ['Email','Organic','Paid','Social'],
+    barData:   [7.8, 5.6, 3.1, 1.4],
+    barColors: [C.amber, C.green, C.purple, C.pink],
+  },
+  location: {
+    label: 'Location',
+    series: [
+      { name:'US',     color:C.green, data:[100,55,34,13,5.3] },
+      { name:'Europe', color:C.blue,  data:[100,50,30,11,4.1] },
+      { name:'APAC',   color:C.red,   data:[100,42,22,7, 2.2] },
+    ],
+    table: [
+      { seg:'United States', visits:'36,260',conv:'5.3%',cart:'34%',chk:'13%',share:'43%',trend:'+0.4%' },
+      { seg:'Europe',        visits:'22,180',conv:'4.1%',cart:'30%',chk:'11%',share:'26%',trend:'+0.2%' },
+      { seg:'APAC',          visits:'18,420',conv:'2.2%',cart:'22%',chk:'7%', share:'22%',trend:'-1.1%' },
+      { seg:'Rest of World', visits:'7,460', conv:'2.8%',cart:'26%',chk:'9%', share:'9%', trend:'0.0%'  },
+    ],
+    insight: '<strong>APAC converts 2.4× worse than the US</strong> (2.2% vs 5.3%). Payment methods — Alipay, PayNow, UPI — are not supported. Adding localised payment options could double APAC conversion.',
+    barLabels: ['US','Europe','APAC','Rest'],
+    barData:   [5.3, 4.1, 2.2, 2.8],
+    barColors: [C.green, C.blue, C.red, C.amber],
+  }
+};
+
+const RECOMMENDATIONS = [
+  {
+    num:1, priority:'Critical', pClass:'badge-red',
+    title: 'Enable guest checkout — remove forced signup',
+    desc: 'Currently users must create an account (5 fields + email verify) before adding to cart. 42% of users surveyed said this was the #1 reason they left. Implementing guest checkout typically lifts signup-to-cart conversion by 18–28%.',
+    impact:'$6,200/day', effort:'1–2 sprints', lift:'+22% CVR', stage:'Visit → Signup',
+    numColor:'#f87171', numBg:'rgba(248,113,113,0.15)',
+  },
+  {
+    num:2, priority:'Critical', pClass:'badge-red',
+    title: 'Fix mobile checkout — add Apple/Google Pay',
+    desc: 'Mobile is 46% of traffic but only 1.8% CVR vs 5.1% desktop. The form requires 12 fields with no autofill. Adding Apple Pay / Google Pay reduces checkout to 1 tap. Also fix the broken CTA on iOS 16.',
+    impact:'$4,800/day', effort:'1 sprint', lift:'+3.1% mobile CVR', stage:'Add to cart → Checkout',
+    numColor:'#f87171', numBg:'rgba(248,113,113,0.15)',
+  },
+  {
+    num:3, priority:'Medium', pClass:'badge-amber',
+    title: 'Launch cart abandonment email drip sequence',
+    desc: '68% of users who add to cart never begin checkout. A 3-email sequence at 1hr / 24hr / 72hr with a 10% discount on the third email typically recovers 8–12% of abandoned carts. No engineering needed — just email tooling.',
+    impact:'$2,100/day', effort:'3–5 days', lift:'+10% cart recovery', stage:'Add to cart → Checkout',
+    numColor:'#fbbf24', numBg:'rgba(251,191,36,0.12)',
+  },
+  {
+    num:4, priority:'Medium', pClass:'badge-amber',
+    title: 'Move CTA above the fold on product pages',
+    desc: '"Add to cart" sits below the fold on 67% of product pages on mobile due to long description copy. Moving it above the fold and increasing button contrast to WCAG AA is estimated to lift cart-add rate by 15–20%.',
+    impact:'$1,400/day', effort:'2–3 days', lift:'+18% cart-add rate', stage:'Signup → Add to cart',
+    numColor:'#fbbf24', numBg:'rgba(251,191,36,0.12)',
+  },
+  {
+    num:5, priority:'Low', pClass:'badge-green',
+    title: 'Create campaign-specific landing pages for paid social',
+    desc: 'Social traffic (26% of visits) lands on the homepage, seeing zero product context. Creating dedicated landing pages matching each ad creative typically lifts paid social CVR by 40–60%. Use a landing page builder for speed.',
+    impact:'$740/day', effort:'2–3 sprints', lift:'+50% social CVR', stage:'Visit → Signup',
+    numColor:'#4ade80', numBg:'rgba(74,222,128,0.12)',
+  },
+];
+
+const RAW_DATA = [];
+const segs = ['Desktop','Mobile','Tablet'];
+const sources = ['Organic','Paid ads','Social','Email'];
+const locs = ['US','Europe','APAC','UK','Australia'];
+const stageNames = ['Visit','Signup','Add to cart','Checkout','Purchase'];
+for(let i=0;i<120;i++){
+  RAW_DATA.push({
+    id: 'U'+String(i+1001),
+    segment: segs[i%3],
+    source: sources[i%4],
+    location: locs[i%5],
+    stage: stageNames[Math.min(4,Math.floor(Math.random()*5))],
+    sessions: Math.floor(Math.random()*800)+50,
+    conversion: (Math.random()*8+0.5).toFixed(1)+'%',
+    dropRate: (Math.random()*70+10).toFixed(1)+'%',
+    date: `2024-03-${String((i%28)+1).padStart(2,'0')}`,
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// NAVIGATION
+// ─────────────────────────────────────────────────────────────
+function navigate(page, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+page).classList.add('active');
+  el.classList.add('active');
+
+  // Lazy-init charts
+  if(page==='segments' && !window._segInit) { initSegmentPage(); window._segInit=true; }
+  if(page==='leakage' && !window._leakInit) { initLeakagePage(); window._leakInit=true; }
+  if(page==='recommendations' && !window._recoInit) { initRecoPage(); window._recoInit=true; }
+  if(page==='raw' && !window._rawInit) { initRawTable(); window._rawInit=true; }
+}
+
+// ─────────────────────────────────────────────────────────────
+// PAGE 1 — OVERVIEW
+// ─────────────────────────────────────────────────────────────
+function initOverview() {
+  // Funnel stages list
+  const container = document.getElementById('funnel-stages-container');
+  STAGES.forEach((s,i) => {
+    const pct = ((s.users / STAGES[0].users)*100).toFixed(1);
+    const drop = i===0 ? null : (((STAGES[i-1].users - s.users)/STAGES[i-1].users)*100).toFixed(1);
+    const isWorst = i===3; // add-to-cart → checkout
+
+    if(i > 0) {
+      container.innerHTML += `
+        <div class="funnel-arrow">
+          <div class="arrow-line"></div>
+          <div class="arrow-label" style="color:${parseFloat(drop)>60?'var(--red)':'var(--amber)'};">
+            ↓ ${drop}% drop-off
+          </div>
+          <div class="arrow-line"></div>
+        </div>`;
+    }
+
+    container.innerHTML += `
+      <div class="stage-row s${i}" ${isWorst?'style="border-color:rgba(248,113,113,0.4);"':''}>
+        <div class="stage-icon" style="background:${s.colorA};">
+          <span style="font-size:16px;">${s.icon}</span>
+        </div>
+        <div class="stage-info">
+          <div class="stage-name">${s.name}</div>
+          <div class="stage-users">${s.users.toLocaleString()} users</div>
+        </div>
+        <div class="stage-bar-wrap">
+          <div class="stage-bar-track">
+            <div class="stage-bar-fill" style="width:${pct}%;background:${s.color};"></div>
+          </div>
+          <div class="stage-pct">${pct}% of total</div>
+        </div>
+        <div class="stage-meta">
+          <div class="stage-cr" style="color:${s.color};">${pct}%</div>
+          ${drop ? `<div class="stage-drop ${parseFloat(drop)<40?'good':''}">↓ ${drop}%</div>` : '<div class="stage-drop good">Entry</div>'}
+        </div>
+      </div>`;
+  });
+
+  // ── Trend Chart (30 days) ──
+  const days = Array.from({length:30},(_,i)=>{
+    const d = new Date(2024,2,i+1);
+    return d.toLocaleDateString('en',{month:'short',day:'numeric'});
+  });
+  const trendVals = days.map((_,i)=>
+    +(3.2 + Math.sin(i/4)*0.6 + (Math.random()-0.5)*0.3).toFixed(2)
+  );
+
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: days,
+      datasets: [{
+        label: 'Conversion rate %',
+        data: trendVals,
+        borderColor: C.green,
+        backgroundColor: C.greenA,
+        fill: true,
+        tension: 0.45,
+        pointRadius: 0,
+        pointHoverRadius: 4,
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{color:C.grid}, ticks:{maxTicksLimit:8, color:C.text} },
+        y:{ grid:{color:C.grid}, ticks:{callback:v=>v+'%', color:C.text}, min:1.5, max:5 }
+      }
+    }
+  });
+
+  // ── Funnel Bar Chart ──
+  new Chart(document.getElementById('funnelBarChart'), {
+    type: 'bar',
+    data: {
+      labels: STAGES.map(s=>s.name),
+      datasets:[{
+        data: STAGES.map(s=>s.users),
+        backgroundColor: STAGES.map(s=>s.colorA),
+        borderColor: STAGES.map(s=>s.color),
+        borderWidth: 1.5,
+        borderRadius: 6,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:C.text} },
+        y:{ grid:{color:C.grid}, ticks:{callback:v=>v.toLocaleString(), color:C.text} }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// PAGE 2 — SEGMENTS
+// ─────────────────────────────────────────────────────────────
+let segLineChartInst=null, segBarChartInst=null;
+let currentSeg = 'device';
+
+function initSegmentPage() {
+  renderSegment('device');
+}
+
+function switchSegment(key, btn) {
+  document.querySelectorAll('.seg-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentSeg = key;
+  renderSegment(key);
+}
+
+function renderSegment(key) {
+  const d = SEGMENT_DATA[key];
+  document.getElementById('seg-badge').textContent = d.label;
+  document.getElementById('seg-insight-text').innerHTML = d.insight;
+
+  // Legend
+  document.getElementById('seg-legend').innerHTML =
+    d.series.map(s=>`<div class="legend-item"><div class="legend-dot" style="background:${s.color}"></div>${s.name}</div>`).join('');
+
+  // Line chart
+  if(segLineChartInst) segLineChartInst.destroy();
+  segLineChartInst = new Chart(document.getElementById('segLineChart'), {
+    type:'line',
+    data:{
+      labels: STAGES.map(s=>s.name),
+      datasets: d.series.map(s=>({
+        label: s.name,
+        data: s.data,
+        borderColor: s.color,
+        backgroundColor: s.color+'22',
+        fill: false,
+        tension: 0.4,
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 2,
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{color:C.grid}, ticks:{color:C.text} },
+        y:{ grid:{color:C.grid}, min:0, max:110, ticks:{callback:v=>v+'%', color:C.text} }
+      }
+    }
+  });
+
+  // Bar chart
+  if(segBarChartInst) segBarChartInst.destroy();
+  segBarChartInst = new Chart(document.getElementById('segBarChart'), {
+    type:'bar',
+    data:{
+      labels: d.barLabels,
+      datasets:[{
+        data: d.barData,
+        backgroundColor: d.barColors.map(c=>c+'33'),
+        borderColor: d.barColors,
+        borderWidth:1.5,
+        borderRadius:6,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ grid:{display:false}, ticks:{color:C.text} },
+        y:{ grid:{color:C.grid}, ticks:{callback:v=>v+'%', color:C.text}, max:10 }
+      }
+    }
+  });
+
+  // Detail table
+  const tbl = document.getElementById('seg-detail-table');
+  tbl.innerHTML = `
+    <thead><tr>
+      <th>Segment</th><th>Visits</th><th>Conversion</th>
+      <th>Cart add rate</th><th>Checkout rate</th><th>Traffic share</th><th>Trend</th>
+    </tr></thead>
+    <tbody>
+    ${d.table.map(r=>`<tr>
+      <td style="font-weight:600;">${r.seg}</td>
+      <td>${r.visits}</td>
+      <td style="color:${parseFloat(r.conv)>4?'var(--green)':'var(--amber)'}; font-weight:600;">${r.conv}</td>
+      <td>
+        <div class="mini-bar-wrap">
+          <span style="min-width:36px">${r.cart}</span>
+          <div class="mini-bar"><div class="mini-bar-fill" style="width:${r.cart};background:${C.amber}"></div></div>
+        </div>
+      </td>
+      <td>
+        <div class="mini-bar-wrap">
+          <span style="min-width:36px">${r.chk}</span>
+          <div class="mini-bar"><div class="mini-bar-fill" style="width:${r.chk};background:${C.red}"></div></div>
+        </div>
+      </td>
+      <td>${r.share}</td>
+      <td style="color:${r.trend.startsWith('-')?'var(--red)':'var(--green)'};">${r.trend}</td>
+    </tr>`).join('')}
+    </tbody>`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// PAGE 3 — LEAKAGE
+// ─────────────────────────────────────────────────────────────
+function initLeakagePage() {
+  // Heatmap
+  const leaks = [
+    { label:'Visit → Signup',       users:43120, drop:51.1 },
+    { label:'Signup → Add to cart', users:18340, drop:44.5 },
+    { label:'Add to cart → Checkout',users:15620, drop:68.3 },
+    { label:'Checkout → Purchase',  users: 4540, drop:62.7 },
+  ];
+  const max = Math.max(...leaks.map(l=>l.users));
+  const colors = [C.amber, C.amber, C.red, C.red];
+
+  document.getElementById('leakage-heatmap').innerHTML = leaks.map((l,i)=>`
+    <div class="heatmap-row">
+      <div class="heatmap-label">${l.label}</div>
+      <div class="heatmap-bar-wrap">
+        <div class="heatmap-bar" style="width:${(l.users/max*100)}%;background:${colors[i]}22;border:1px solid ${colors[i]}44;">
+          <span style="color:${colors[i]};font-size:11px;">${l.drop}% drop</span>
+        </div>
+      </div>
+      <div class="heatmap-count" style="color:${colors[i]};">${l.users.toLocaleString()}</div>
+    </div>`
+  ).join('');
+
+  // Hourly chart
+  const hours = Array.from({length:24},(_,i)=>`${i}:00`);
+  const hourlyData = hours.map((_,i)=>{
+    const peak = (i>=10&&i<=14) ? 1 : (i>=19&&i<=22)?0.7:0.3;
+    return +(peak * 5 + Math.random()*0.8).toFixed(2);
+  });
+  new Chart(document.getElementById('hourlyChart'),{
+    type:'bar',
+    data:{
+      labels:hours,
+      datasets:[{
+        data:hourlyData,
+        backgroundColor: hourlyData.map(v=>v>4.5?C.green+'44':v>3?C.amber+'44':C.red+'44'),
+        borderColor:      hourlyData.map(v=>v>4.5?C.green:v>3?C.amber:C.red),
+        borderWidth:1,
+        borderRadius:3,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false}, ticks:{maxTicksLimit:8, color:C.text}},
+        y:{grid:{color:C.grid}, ticks:{callback:v=>v+'%', color:C.text}}
+      }
+    }
+  });
+
+  // Leakage pie
+  new Chart(document.getElementById('leakagePieChart'),{
+    type:'doughnut',
+    data:{
+      labels:['Mobile','Desktop','Tablet'],
+      datasets:[{
+        data:[67,22,11],
+        backgroundColor:[C.red+'44', C.blue+'44', C.amber+'44'],
+        borderColor:[C.red, C.blue, C.amber],
+        borderWidth:1.5,
+      }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      cutout:'65%',
+      plugins:{
+        legend:{
+          position:'right',
+          labels:{ color:C.text, font:{size:12}, padding:14, boxWidth:12, usePointStyle:true }
+        }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// PAGE 4 — RECOMMENDATIONS
+// ─────────────────────────────────────────────────────────────
+function initRecoPage() {
+  // Effort vs Impact bubble chart
+  new Chart(document.getElementById('matrixChart'),{
+    type:'bubble',
+    data:{
+      datasets: RECOMMENDATIONS.map((r,i)=>({
+        label: r.title.split(' ').slice(0,3).join(' ')+'…',
+        data:[{
+          x: [3,2,5,8,15][i],
+          y: parseFloat(r.impact),
+          r: [18,16,12,10,8][i],
+        }],
+        backgroundColor: [C.red,C.red,C.amber,C.amber,C.green][i]+'55',
+        borderColor:     [C.red,C.red,C.amber,C.amber,C.green][i],
+        borderWidth:1.5,
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{
+        legend:{ position:'right', labels:{color:C.text,font:{size:11},padding:10,boxWidth:10,usePointStyle:true} }
+      },
+      scales:{
+        x:{
+          title:{display:true,text:'Engineering effort (days)',color:C.text,font:{size:12}},
+          grid:{color:C.grid}, ticks:{color:C.text}, min:0, max:20,
+        },
+        y:{
+          title:{display:true,text:'Revenue impact ($/day)',color:C.text,font:{size:12}},
+          grid:{color:C.grid}, ticks:{color:C.text, callback:v=>'$'+v},
+        }
+      }
+    }
+  });
+
+  // Reco cards
+  document.getElementById('reco-list').innerHTML = RECOMMENDATIONS.map(r=>`
+    <div class="reco-card">
+      <div class="reco-number" style="background:${r.numBg};color:${r.numColor};">${r.num}</div>
+      <div class="reco-body">
+        <div class="reco-header">
+          <div class="reco-title">${r.title}</div>
+          <span class="pill ${r.pClass}">${r.priority}</span>
+          <span class="pill" style="background:var(--bg);border:1px solid var(--border);color:var(--text2);font-size:11px;">${r.stage}</span>
+        </div>
+        <div class="reco-desc">${r.desc}</div>
+        <div class="reco-metrics">
+          <div class="reco-metric">
+            <div class="rm-label">Est. impact</div>
+            <div class="rm-value" style="color:${r.numColor};">${r.impact}</div>
+          </div>
+          <div class="reco-metric">
+            <div class="rm-label">Engineering effort</div>
+            <div class="rm-value">${r.effort}</div>
+          </div>
+          <div class="reco-metric">
+            <div class="rm-label">Expected lift</div>
+            <div class="rm-value" style="color:var(--green);">${r.lift}</div>
+          </div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ─────────────────────────────────────────────────────────────
+// PAGE 5 — RAW DATA TABLE
+// ─────────────────────────────────────────────────────────────
+function initRawTable() { renderRawTable(RAW_DATA); }
+
+function filterRaw() {
+  const q = document.getElementById('raw-search').value.toLowerCase();
+  const stage = document.getElementById('raw-stage').value;
+  const filtered = RAW_DATA.filter(r=>
+    (!q || Object.values(r).join(' ').toLowerCase().includes(q)) &&
+    (!stage || r.stage === stage)
+  );
+  renderRawTable(filtered);
+}
+
+function renderRawTable(data) {
+  const tbl = document.getElementById('raw-table');
+  const headers = ['User ID','Segment','Source','Location','Stage','Sessions','Conversion','Drop rate','Date'];
+  const keys = ['id','segment','source','location','stage','sessions','conversion','dropRate','date'];
+  tbl.innerHTML = `
+    <thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>
+    ${data.slice(0,50).map(r=>`<tr>
+      ${keys.map(k=>`<td>${r[k]}</td>`).join('')}
+    </tr>`).join('')}
+    </tbody>`;
+  document.getElementById('raw-count').textContent =
+    `Showing ${Math.min(50,data.length)} of ${data.length} records`;
+}
+
+// ─────────────────────────────────────────────────────────────
+// BOOT
+// ─────────────────────────────────────────────────────────────
+initOverview();
+</script>
+</body>
+</html>
+
